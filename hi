@@ -1,0 +1,423 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World Soccer 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#14202b;color:white;font-family:Arial,sans-serif}
+canvas{display:block}
+#menu{position:fixed;inset:0;z-index:10;background:linear-gradient(135deg,#071c31ee,#07101eee);display:flex;align-items:center;justify-content:center;padding:15px}
+.panel{width:min(550px,100%);background:#142638;border:1px solid #ffffff35;border-radius:20px;padding:25px;box-shadow:0 15px 60px #0009;text-align:center}
+h1{font-size:35px;margin:5px 0;color:#fff}
+.subtitle{color:#b9cce0;margin-bottom:22px}
+label{display:block;text-align:left;font-weight:bold;margin:13px 0 7px}
+select{width:100%;padding:13px;border-radius:9px;border:1px solid #56718a;background:#0c1926;color:white;font-size:16px}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.preview{padding:12px;border-radius:12px;background:#0b1927;margin-top:12px}
+.shirt{width:45px;height:45px;border-radius:12px;margin:0 auto 7px;border:3px solid #ffffff55}
+#start{margin-top:22px;width:100%;padding:15px;border:0;border-radius:10px;background:#1689ed;color:white;font-size:19px;font-weight:bold;cursor:pointer}
+#start:hover{background:#39a5ff}
+#hud{position:fixed;top:13px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:15px;background:#07131ddd;padding:12px 20px;border-radius:14px;z-index:5;white-space:nowrap}
+.team{font-size:15px;font-weight:bold}
+#score{font-size:29px;font-weight:900}
+#timer{font-weight:bold}
+#status{position:fixed;top:85px;left:50%;transform:translateX(-50%);font-weight:bold;text-shadow:0 2px 5px black;z-index:5;text-align:center}
+#message{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font-size:42px;font-weight:900;text-shadow:0 4px 12px black;display:none;z-index:6;text-align:center}
+#help{position:fixed;bottom:12px;left:12px;background:#07131ddd;padding:12px;border-radius:10px;font-size:12px;line-height:1.7;z-index:5}
+#restart{position:fixed;bottom:12px;right:12px;background:#07131ddd;color:white;border:0;border-radius:9px;padding:12px;z-index:5;cursor:pointer}
+@media(max-width:600px){#hud{gap:7px;padding:9px}.team{font-size:11px}#score{font-size:22px}#help{font-size:10px}}
+</style>
+</head>
+<body>
+
+<div id="menu">
+ <div class="panel">
+  <div style="font-size:48px">🌍⚽</div>
+  <h1>WORLD SOCCER 3D</h1>
+  <div class="subtitle">Choose your national teams and play for glory!</div>
+  <div class="teams">
+   <div>
+    <label for="home">YOUR COUNTRY</label>
+    <select id="home"></select>
+    <div class="preview">
+     <div class="shirt" id="homeShirt"></div>
+     <b id="homeName">United States</b>
+    </div>
+   </div>
+   <div>
+    <label for="away">OPPONENT</label>
+    <select id="away"></select>
+    <div class="preview">
+     <div class="shirt" id="awayShirt"></div>
+     <b id="awayName">Brazil</b>
+    </div>
+   </div>
+  </div>
+  <button id="start">⚽ START MATCH</button>
+  <p style="font-size:12px;color:#aabdd0;margin-bottom:0">195 countries available · Play against the computer</p>
+ </div>
+</div>
+
+<div id="hud">
+ <div class="team" id="homeLabel">YOUR TEAM</div>
+ <div id="score">0 - 0</div>
+ <div class="team" id="awayLabel">OPPONENT</div>
+ <div id="timer">02:00</div>
+</div>
+<div id="status">Choose your teams!</div>
+<div id="message"></div>
+<div id="help">
+ <b>🎮 CONTROLS</b><br>
+ W A S D — Move<br>
+ SHIFT — Sprint<br>
+ SPACE — Shoot<br>
+ E — Pass<br>
+ Q — Switch player
+</div>
+<button id="restart">↻ Restart Match</button>
+
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+const countries = [
+"Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria",
+"Azerbaijan","Bahamas","Bahrain","Bangladesh","Barbados","Belarus","Belgium","Belize","Benin","Bhutan",
+"Bolivia","Bosnia and Herzegovina","Botswana","Brazil","Brunei","Bulgaria","Burkina Faso","Burundi","Cabo Verde","Cambodia",
+"Cameroon","Canada","Central African Republic","Chad","Chile","China","Colombia","Comoros","Congo","Costa Rica",
+"Côte d’Ivoire","Croatia","Cuba","Cyprus","Czechia","Democratic Republic of the Congo","Denmark","Djibouti","Dominica","Dominican Republic",
+"Ecuador","Egypt","El Salvador","Equatorial Guinea","Eritrea","Estonia","Eswatini","Ethiopia","Fiji","Finland",
+"France","Gabon","Gambia","Georgia","Germany","Ghana","Greece","Grenada","Guatemala","Guinea",
+"Guinea-Bissau","Guyana","Haiti","Honduras","Hungary","Iceland","India","Indonesia","Iran","Iraq",
+"Ireland","Israel","Italy","Jamaica","Japan","Jordan","Kazakhstan","Kenya","Kiribati","Kosovo",
+"Kuwait","Kyrgyzstan","Laos","Latvia","Lebanon","Lesotho","Liberia","Libya","Liechtenstein","Lithuania",
+"Luxembourg","Madagascar","Malawi","Malaysia","Maldives","Mali","Malta","Marshall Islands","Mauritania","Mauritius",
+"Mexico","Micronesia","Moldova","Monaco","Mongolia","Montenegro","Morocco","Mozambique","Myanmar","Namibia",
+"Nauru","Nepal","Netherlands","New Zealand","Nicaragua","Niger","Nigeria","North Korea","North Macedonia","Norway",
+"Oman","Pakistan","Palau","Palestine","Panama","Papua New Guinea","Paraguay","Peru","Philippines","Poland",
+"Portugal","Qatar","Romania","Russia","Rwanda","Saint Kitts and Nevis","Saint Lucia","Saint Vincent and the Grenadines","Samoa","San Marino",
+"São Tomé and Príncipe","Saudi Arabia","Senegal","Serbia","Seychelles","Sierra Leone","Singapore","Slovakia","Slovenia","Solomon Islands",
+"Somalia","South Africa","South Korea","South Sudan","Spain","Sri Lanka","Sudan","Suriname","Sweden","Switzerland",
+"Syria","Taiwan","Tajikistan","Tanzania","Thailand","Timor-Leste","Togo","Tonga","Trinidad and Tobago","Tunisia",
+"Türkiye","Turkmenistan","Tuvalu","Uganda","Ukraine","United Arab Emirates","United Kingdom","United States","Uruguay","Uzbekistan",
+"Vanuatu","Vatican City","Venezuela","Vietnam","Yemen","Zambia","Zimbabwe"
+];
+
+const flagCodes={
+"Afghanistan":"AF","Albania":"AL","Algeria":"DZ","Andorra":"AD","Angola":"AO","Argentina":"AR","Armenia":"AM","Australia":"AU","Austria":"AT","Brazil":"BR","Belgium":"BE","Canada":"CA","Chile":"CL","China":"CN","Colombia":"CO","Croatia":"HR","Denmark":"DK","Egypt":"EG","England":"GB","Finland":"FI","France":"FR","Germany":"DE","Ghana":"GH","Greece":"GR","India":"IN","Indonesia":"ID","Iran":"IR","Iraq":"IQ","Ireland":"IE","Israel":"IL","Italy":"IT","Jamaica":"JM","Japan":"JP","Mexico":"MX","Morocco":"MA","Netherlands":"NL","New Zealand":"NZ","Nigeria":"NG","Norway":"NO","Pakistan":"PK","Peru":"PE","Philippines":"PH","Poland":"PL","Portugal":"PT","Qatar":"QA","Romania":"RO","Russia":"RU","Saudi Arabia":"SA","Scotland":"GB-SCT","Senegal":"SN","Serbia":"RS","Singapore":"SG","South Africa":"ZA","South Korea":"KR","Spain":"ES","Sweden":"SE","Switzerland":"CH","Türkiye":"TR","Ukraine":"UA","United Arab Emirates":"AE","United Kingdom":"GB","United States":"US","Uruguay":"UY","Venezuela":"VE","Vietnam":"VN","Wales":"GB-WLS","Zambia":"ZM","Zimbabwe":"ZW"
+};
+function flag(name){
+ const code=flagCodes[name];
+ if(!code)return "🌍";
+ if(code==="GB-SCT")return "🏴";
+ if(code==="GB-WLS")return "🏴";
+ return [...code].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join("");
+}
+function countryColor(name){
+ let hash=0;
+ for(let i=0;i<name.length;i++)hash=(hash*31+name.charCodeAt(i))>>>0;
+ const colors=[0x0878dc,0xe32e36,0x168b50,0xf2bd27,0x7729a5,0xeeeeee,0x111111,0x00a8a8,0xe87820,0x174c9a,0xb52b72,0x499c45];
+ return colors[hash%colors.length];
+}
+const homeSelect=document.getElementById("home");
+const awaySelect=document.getElementById("away");
+countries.forEach(c=>{
+ homeSelect.add(new Option(flag(c)+" "+c,c));
+ awaySelect.add(new Option(flag(c)+" "+c,c));
+});
+homeSelect.value="United States";
+awaySelect.value="Brazil";
+function updatePreview(){
+ document.getElementById("homeName").textContent=flag(homeSelect.value)+" "+homeSelect.value;
+ document.getElementById("awayName").textContent=flag(awaySelect.value)+" "+awaySelect.value;
+ document.getElementById("homeShirt").style.background="#"+countryColor(homeSelect.value).toString(16).padStart(6,"0");
+ document.getElementById("awayShirt").style.background="#"+countryColor(awaySelect.value).toString(16).padStart(6,"0");
+}
+homeSelect.onchange=updatePreview;
+awaySelect.onchange=updatePreview;
+updatePreview();
+
+// THREE JS SCENE
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x83b9df);
+scene.fog=new THREE.Fog(0x83b9df,85,180);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,300);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe5f3ff,0x526c42,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.5);
+sun.position.set(-35,65,25);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-75;sun.shadow.camera.right=75;
+sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;
+scene.add(sun);
+
+const white=new THREE.MeshStandardMaterial({color:0xffffff});
+const dark=new THREE.MeshStandardMaterial({color:0x17212b});
+const skin=new THREE.MeshStandardMaterial({color:0xd7a17b});
+const field=new THREE.Group();scene.add(field);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(112,112),new THREE.MeshStandardMaterial({color:0x315c31}));
+ground.rotation.x=-Math.PI/2;ground.position.y=-.2;ground.receiveShadow=true;scene.add(ground);
+const grass=new THREE.Mesh(new THREE.PlaneGeometry(64,100),new THREE.MeshStandardMaterial({color:0x27813d}));
+grass.rotation.x=-Math.PI/2;grass.receiveShadow=true;field.add(grass);
+
+for(let i=0;i<10;i++){
+ const s=new THREE.Mesh(new THREE.PlaneGeometry(64,10),new THREE.MeshStandardMaterial({color:i%2?0x2c8a43:0x23783a}));
+ s.rotation.x=-Math.PI/2;s.position.set(0,.012,-45+i*10);field.add(s);
+}
+function line(x,z,w,h){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,.045,h),white);
+ m.position.set(x,.035,z);field.add(m);
+}
+line(0,-49,64,.18);line(0,49,64,.18);
+line(-32,0,.18,98);line(32,0,.18,98);line(0,0,64,.15);
+const circle=new THREE.Mesh(new THREE.RingGeometry(9.85,10,100),white);
+circle.rotation.x=-Math.PI/2;circle.position.y=.04;field.add(circle);
+const spot=new THREE.Mesh(new THREE.CircleGeometry(.35,24),white);
+spot.rotation.x=-Math.PI/2;spot.position.y=.05;field.add(spot);
+function boxLine(x,z,w,h){line(x,z-h/2,w,.16);line(x,z+h/2,w,.16);line(x-w/2,z,.16,h);line(x+w/2,z,.16,h);}
+boxLine(0,-39,34,20);boxLine(0,39,34,20);boxLine(0,-44,16,10);boxLine(0,44,16,10);
+
+// Stadium
+const standMat=new THREE.MeshStandardMaterial({color:0x394451});
+function stand(x,y,z,w,h,d){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),standMat);
+ m.position.set(x,y,z);m.castShadow=true;scene.add(m);
+}
+stand(0,3,-57,82,6,9);stand(0,3,57,82,6,9);
+stand(-39,3,0,8,6,112);stand(39,3,0,8,6,112);
+const crowdColors=[0xffffff,0xffd166,0x1687e8,0xf15b5b,0x222222];
+for(let side=0;side<4;side++)for(let i=0;i<260;i++){
+ let x,z;
+ if(side<2){x=(Math.random()-.5)*78;z=side===0?-58:58;}
+ else{x=side===2?-40:40;z=(Math.random()-.5)*108;}
+ const dot=new THREE.Mesh(new THREE.BoxGeometry(.35,.45,.35),new THREE.MeshStandardMaterial({color:crowdColors[Math.floor(Math.random()*crowdColors.length)]}));
+ dot.position.set(x,6+Math.random()*3,z);scene.add(dot);
+}
+
+// Goals
+function makeGoal(z,dir){
+ const g=new THREE.Group();
+ const mat=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.2,roughness:.35});
+ function bar(x,y,zz,w,h,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,zz);m.castShadow=true;g.add(m);}
+ bar(-7.5,2.1,z,.3,4.2,.3);bar(7.5,2.1,z,.3,4.2,.3);bar(0,4.15,z,15.3,.3,.3);
+ const net=new THREE.Mesh(new THREE.BoxGeometry(15,4,5),new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.25}));
+ net.position.set(0,2,z+dir*2.5);g.add(net);scene.add(g);
+}
+makeGoal(-50,-1);makeGoal(50,1);
+
+let homeMat,awayMat;
+function makePlayer(team,x,z,n){
+ const group=new THREE.Group();
+ const jersey=new THREE.Mesh(new THREE.CylinderGeometry(.58,.72,1.35,12),team==="home"?homeMat:awayMat);
+ jersey.position.y=1.15;jersey.castShadow=true;group.add(jersey);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.42,16,12),skin);
+ head.position.y=2.05;head.castShadow=true;group.add(head);
+ const shorts=new THREE.Mesh(new THREE.CylinderGeometry(.55,.58,.48,12),dark);
+ shorts.position.y=.35;group.add(shorts);
+ for(const side of [-1,1]){
+  const leg=new THREE.Mesh(new THREE.CylinderGeometry(.16,.19,.7,8),dark);
+  leg.position.set(side*.25,-.08,.02);group.add(leg);
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.28,.17,.48),dark);
+  shoe.position.set(side*.25,-.43,-.1);group.add(shoe);
+ }
+ group.position.set(x,0,z);scene.add(group);
+ return {group,team,x,z,vx:0,vz:0,n};
+}
+let home=[],away=[],active=0;
+function createTeams(){
+ homeMat=new THREE.MeshStandardMaterial({color:countryColor(homeSelect.value),roughness:.65});
+ awayMat=new THREE.MeshStandardMaterial({color:countryColor(awaySelect.value),roughness:.65});
+ const hs=[[0,13],[-15,5],[15,5],[-10,28],[10,28]];
+ const as=[[0,-13],[-15,-5],[15,-5],[-10,-28],[10,-28]];
+ home=hs.map((p,i)=>makePlayer("home",p[0],p[1],i+1));
+ away=as.map((p,i)=>makePlayer("away",p[0],p[1],i+1));
+}
+
+// Ball
+const ball=new THREE.Mesh(new THREE.SphereGeometry(.62,24,18),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}));
+ball.castShadow=true;ball.position.set(0,.62,0);scene.add(ball);
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.75,24),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.25}));
+shadow.rotation.x=-Math.PI/2;shadow.position.y=.025;scene.add(shadow);
+const velocity=new THREE.Vector3();
+
+let scoreHome=0,scoreAway=0,time=120,ended=false,goalPause=false,pauseTime=0,keys={},started=false;
+function resetPositions(){
+ const hs=[[0,13],[-15,5],[15,5],[-10,28],[10,28]];
+ const as=[[0,-13],[-15,-5],[15,-5],[-10,-28],[10,-28]];
+ home.forEach((p,i)=>{p.x=hs[i][0];p.z=hs[i][1];p.vx=p.vz=0;p.group.position.set(p.x,0,p.z);});
+ away.forEach((p,i)=>{p.x=as[i][0];p.z=as[i][1];p.vx=p.vz=0;p.group.position.set(p.x,0,p.z);});
+ ball.position.set(0,.62,0);velocity.set(0,0,0);
+}
+function switchPlayer(){
+ let best=Infinity,idx=0;
+ home.forEach((p,i)=>{const d=Math.hypot(p.x-ball.position.x,p.z-ball.position.z);if(d<best){best=d;idx=i;}});
+ active=idx;
+}
+function shoot(){
+ if(!started||ended||goalPause)return;
+ const p=home[active];
+ if(Math.hypot(p.x-ball.position.x,p.z-ball.position.z)>5)return;
+ let dx=ball.position.x-p.x,dz=ball.position.z-p.z;
+ if(Math.hypot(dx,dz)<.3){dx=0;dz=-1;}
+ const d=Math.hypot(dx,dz);velocity.x=dx/d*18;velocity.z=dz/d*24;velocity.y=5.5;
+ document.getElementById("status").textContent="💥 SHOT!";
+}
+function pass(){
+ if(!started||ended||goalPause)return;
+ const p=home[active];
+ if(Math.hypot(p.x-ball.position.x,p.z-ball.position.z)>5)return;
+ let target=null,best=Infinity;
+ home.forEach((mate,i)=>{if(i===active)return;const d=Math.hypot(mate.x-p.x,mate.z-p.z);if(d<best){best=d;target=mate;}});
+ if(target){const dx=target.x-ball.position.x,dz=target.z-ball.position.z,d=Math.hypot(dx,dz);velocity.set(dx/d*17,2.5,dz/d*17);}
+}
+addEventListener("keydown",e=>{
+ keys[e.code]=true;
+ if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault();
+ if(e.code==="KeyQ"&&!e.repeat)switchPlayer();
+ if(e.code==="Space"&&!e.repeat)shoot();
+ if(e.code==="KeyE"&&!e.repeat)pass();
+});
+addEventListener("keyup",e=>keys[e.code]=false);
+
+function move(p,dt,controlled){
+ let ix=0,iz=0;
+ if(controlled){
+  if(keys.KeyA)ix--;if(keys.KeyD)ix++;
+  if(keys.KeyW)iz--;if(keys.KeyS)iz++;
+  const l=Math.hypot(ix,iz);if(l){ix/=l;iz/=l;}
+  const speed=keys.ShiftLeft||keys.ShiftRight?13:8.5;
+  p.vx=THREE.MathUtils.damp(p.vx,ix*speed,12,dt);
+  p.vz=THREE.MathUtils.damp(p.vz,iz*speed,12,dt);
+ }
+ p.x+=p.vx*dt;p.z+=p.vz*dt;
+ p.x=THREE.MathUtils.clamp(p.x,-29,29);p.z=THREE.MathUtils.clamp(p.z,-47,47);
+ p.group.position.set(p.x,0,p.z);
+ if(Math.hypot(p.vx,p.vz)>.4)p.group.rotation.y=Math.atan2(p.vx,-p.vz);
+}
+function updateAI(dt){
+ let nearest=0,best=Infinity;
+ away.forEach((p,i)=>{const d=Math.hypot(p.x-ball.position.x,p.z-ball.position.z);if(d<best){best=d;nearest=i;}});
+ away.forEach((p,i)=>{
+  let tx,tz;
+  if(i===nearest){tx=ball.position.x;tz=ball.position.z+1.7;}
+  else{const formation=[[0,-20],[-19,-12],[19,-12],[-10,-34],[10,-34]][i];tx=formation[0]+ball.position.x*.12;tz=formation[1]+ball.position.z*.12;}
+  const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
+  if(d>.5){p.vx=THREE.MathUtils.damp(p.vx,dx/d*(i===nearest?6.8:3.2),4,dt);p.vz=THREE.MathUtils.damp(p.vz,dz/d*(i===nearest?6.8:3.2),4,dt);}
+  else{p.vx*=.9;p.vz*=.9;}
+  move(p,dt,false);
+  if(Math.hypot(p.x-ball.position.x,p.z-ball.position.z)<1.7&&Math.random()<dt*1.5){
+   velocity.x=-ball.position.x*.12;velocity.z=16;velocity.y=3;
+   document.getElementById("status").textContent="Opponent has the ball!";
+  }
+ });
+ home.forEach((p,i)=>{
+  if(i===active)return;
+  const f=[[0,13],[-15,5],[15,5],[-10,28],[10,28]][i];
+  const tx=f[0]+ball.position.x*.25,tz=f[1]+ball.position.z*.12;
+  const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
+  if(d>1){p.vx=THREE.MathUtils.damp(p.vx,dx/d*4,3,dt);p.vz=THREE.MathUtils.damp(p.vz,dz/d*4,3,dt);}
+  move(p,dt,false);
+ });
+}
+function collide(){
+ for(const p of [...home,...away]){
+  const dx=ball.position.x-p.x,dz=ball.position.z-p.z,d=Math.hypot(dx,dz);
+  if(d<1.5&&ball.position.y<2.5&&d>.01){
+   ball.position.x+=dx/d*(1.5-d)*.5;
+   ball.position.z+=dz/d*(1.5-d)*.5;
+   velocity.x+=p.vx*.15;velocity.z+=p.vz*.15;
+  }
+ }
+}
+const message=document.getElementById("message");
+function goal(team){
+ if(goalPause||ended)return;
+ goalPause=true;pauseTime=2.4;
+ if(team==="home"){scoreHome++;message.textContent="⚽ GOAL!!!";}
+ else{scoreAway++;message.textContent="⚽ OPPONENT SCORES!";}
+ document.getElementById("score").textContent=scoreHome+" - "+scoreAway;
+ message.style.display="block";
+}
+function updateBall(dt){
+ velocity.y-=18*dt;
+ ball.position.x+=velocity.x*dt;ball.position.y+=velocity.y*dt;ball.position.z+=velocity.z*dt;
+ if(ball.position.y<.62){
+  ball.position.y=.62;
+  if(velocity.y< -2)velocity.y*=-.35;else velocity.y=0;
+  velocity.x*=Math.pow(.28,dt);velocity.z*=Math.pow(.28,dt);
+ }
+ velocity.x*=Math.pow(.985,dt);velocity.z*=Math.pow(.985,dt);
+ if(ball.position.x>31||ball.position.x< -31){ball.position.x=THREE.MathUtils.clamp(ball.position.x,-31,31);velocity.x*=-.7;}
+ if(Math.abs(ball.position.x)<7.5&&ball.position.y<4.1){
+  if(ball.position.z< -50)goal("home");
+  if(ball.position.z>50)goal("away");
+ }else if(ball.position.z< -49||ball.position.z>49){
+  ball.position.z=THREE.MathUtils.clamp(ball.position.z,-49,49);velocity.z*=-.65;
+ }
+ ball.rotation.x+=velocity.z*dt;ball.rotation.z-=velocity.x*dt;
+ shadow.position.set(ball.position.x,.025,ball.position.z);
+}
+function updateCamera(dt){
+ const p=home[active];if(!p)return;
+ camera.position.lerp(new THREE.Vector3(p.x,13,p.z+19),1-Math.pow(.001,dt));
+ camera.lookAt(p.x,1,p.z-5);
+}
+function endMatch(){
+ ended=true;message.style.display="block";
+ message.textContent=scoreHome>scoreAway?"🏆 YOU WIN!":scoreHome<scoreAway?"🏆 OPPONENT WINS!":"🤝 DRAW!";
+ document.getElementById("status").textContent="FULL TIME!";
+}
+function hud(){
+ const m=Math.floor(time/60),s=Math.floor(time%60);
+ document.getElementById("timer").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+}
+document.getElementById("start").onclick=()=>{
+ document.getElementById("menu").style.display="none";
+ document.getElementById("hud").style.display="flex";
+ document.getElementById("homeLabel").textContent=flag(homeSelect.value)+" "+homeSelect.value;
+ document.getElementById("awayLabel").textContent=flag(awaySelect.value)+" "+awaySelect.value;
+ createTeams();resetPositions();started=true;
+ document.getElementById("status").textContent="Kick off! Get the ball!";
+};
+document.getElementById("restart").onclick=()=>{
+ if(!started)return;
+ scoreHome=scoreAway=0;time=120;ended=false;goalPause=false;
+ document.getElementById("score").textContent="0 - 0";
+ message.style.display="none";resetPositions();
+ document.getElementById("status").textContent="Kick off!";
+};
+let last=performance.now();
+function animate(now){
+ requestAnimationFrame(animate);
+ const dt=Math.min((now-last)/1000,.04);last=now;
+ if(started&&!ended){
+  if(goalPause){
+   pauseTime-=dt;
+   if(pauseTime<=0){goalPause=false;message.style.display="none";resetPositions();}
+  }else{
+   time-=dt;if(time<=0){time=0;endMatch();}
+   move(home[active],dt,true);
+   updateAI(dt);updateBall(dt);collide();
+  }
+ }
+ updateCamera(dt);hud();renderer.render(scene,camera);
+}
+addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
